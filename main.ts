@@ -50,6 +50,7 @@ import {
   isNameEntry,
 } from "./export-format";
 import { ExportModal, ExportRequest } from "./export-modal";
+import { baseLanguage, meaningLine, setBaseLanguage } from "./base-language";
 import { EditorView } from "@codemirror/view";
 
 export default class ConlangPlugin extends Plugin {
@@ -151,7 +152,9 @@ export default class ConlangPlugin extends Plugin {
 
     this.addCommand({
       id: "translate-selection-to-english-preview",
-      name: "Translate selection to English (preview)",
+      // Command names are read once at load, so a renamed base language
+      // shows here after the plugin reloads (the settings field says so).
+      name: `Translate selection to ${baseLanguage()} (preview)`,
       editorCallback: (editor: Editor) => this.previewToEnglish(editor),
     });
 
@@ -253,6 +256,7 @@ export default class ConlangPlugin extends Plugin {
     const data = (await this.loadData()) as Partial<ConlangSettings> | null;
     this.settings = Object.assign({}, DEFAULT_SETTINGS, data);
     this.migrateSettings();
+    setBaseLanguage(this.settings.baseLanguageName);
   }
 
   /**
@@ -297,6 +301,7 @@ export default class ConlangPlugin extends Plugin {
   }
 
   async saveSettings() {
+    setBaseLanguage(this.settings.baseLanguageName);
     await this.saveData(this.settings);
     this.updateHoverActive();
     this.refreshPanel();
@@ -825,8 +830,7 @@ export default class ConlangPlugin extends Plugin {
       "",
       `# ${form}`,
       "",
-      `Translates *${p.englishText}*.`,
-      "",
+      ...this.meaningBody(p.englishText),
     ].join("\n");
     try {
       const file = await this.app.vault.create(path, content);
@@ -894,6 +898,16 @@ export default class ConlangPlugin extends Plugin {
     this.lastHoverWord = null;
   }
 
+  /**
+   * The meaning line for a new entry note's body plus its trailing blank
+   * line, e.g. ["**Common:** water", ""] — or nothing when the user has
+   * turned the line off. Lets the meaning show with properties hidden.
+   */
+  private meaningBody(definition: string): string[] {
+    if (!this.settings.writeMeaningLine || !definition.trim()) return [];
+    return [meaningLine(definition), ""];
+  }
+
   // === Export ===
 
   /**
@@ -958,7 +972,11 @@ export default class ConlangPlugin extends Plugin {
             entries.map(async (e) => {
               const file = this.app.vault.getAbstractFileByPath(e.path);
               if (!(file instanceof TFile)) return;
-              const text = extractExportBody(await this.app.vault.cachedRead(file), e.word);
+              const text = extractExportBody(
+                await this.app.vault.cachedRead(file),
+                e.word,
+                e.definition
+              );
               if (text) map.set(e.path, text);
             })
           );
@@ -982,7 +1000,12 @@ export default class ConlangPlugin extends Plugin {
       const content = formatExport(
         req.format,
         exportLangs,
-        { englishIndex: req.englishIndex, date, pluginVersion: this.manifest.version },
+        {
+          englishIndex: req.englishIndex,
+          baseLanguage: baseLanguage(),
+          date,
+          pluginVersion: this.manifest.version,
+        },
         req.includeBody
       );
 
@@ -1214,8 +1237,7 @@ export default class ConlangPlugin extends Plugin {
       "",
       `# ${translated}`,
       "",
-      `Translates *${englishText}*.`,
-      "",
+      ...this.meaningBody(englishText),
     ].join("\n");
     const file = await this.app.vault.create(path, content);
     await this.app.workspace.getLeaf(false).openFile(file);
@@ -1292,7 +1314,16 @@ export default class ConlangPlugin extends Plugin {
     } else {
       fmLines.push("partOfSpeech: ");
     }
-    fmLines.push("ipa: ", "etymology: ", "---", "", `# ${result.conlangWord}`, "", "");
+    fmLines.push(
+      "ipa: ",
+      "etymology: ",
+      "---",
+      "",
+      `# ${result.conlangWord}`,
+      "",
+      ...this.meaningBody(result.englishDefinition),
+      ""
+    );
     const content = fmLines.join("\n");
 
     const file = await this.app.vault.create(path, content);
@@ -1354,6 +1385,7 @@ export default class ConlangPlugin extends Plugin {
       "",
       `# ${result.conlangForm}`,
       "",
+      ...this.meaningBody(referent),
       // Empty placeholder paragraph — the user fills this in to describe
       // who/what this name refers to in their world. Picked up as the
       // bodyPreview on hover.

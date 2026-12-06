@@ -192,6 +192,14 @@ export interface ConlangSettings {
   // hover tooltip. The side panel always shows them; this only controls the
   // tooltip, which some users keep deliberately minimal.
   showFormsInTooltip: boolean;
+  // === Base language (v0.23) ===
+  // Display name for the language the made-up words translate from. Shown
+  // in labels, tooltips, and the meaning line; "English" by default. Worlds
+  // often call it something else ("Common", "Trade Tongue").
+  baseLanguageName: string;
+  // Write a visible meaning line (e.g. "**Common:** water") into the body of
+  // new entry notes, for people who keep properties hidden.
+  writeMeaningLine: boolean;
   // === Export (v0.22) ===
   // The choices last used in the Export dictionary modal, so a repeat export
   // is one click. Optional: absent until the first export.
@@ -263,4 +271,6 @@ export const DEFAULT_SETTINGS: ConlangSettings = {
   highlightEnglish: true,
   caseSensitiveMatching: false,
   showFormsInTooltip: true,
+  baseLanguageName: "English",
+  writeMeaningLine: true,
 };

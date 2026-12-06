@@ -224,6 +224,20 @@ Both entries index under *kala* — hovering it in a note shows every sense in o
 
 Comma-separating in the definition only helps if you want one entry to match multiple English keys with effectively the same meaning ("water, liquid").
 
+### The meaning line and your base language
+
+New entries also get the meaning written under the heading, so it's visible when you keep properties hidden:
+
+```markdown
+# kala
+
+**English:** water
+```
+
+The label is your **base language**: the language your made-up words translate from. It's "English" by default, but you can rename it in *Settings → Made Up Words → Base language* to whatever your world calls it, such as *Common* or *Trade Tongue*. The new name is used for the meaning line and across the plugin's labels, tooltips, and export. The built-in grammar explanations keep saying "English" because they describe real English grammar. The command palette shows the new name after the plugin reloads.
+
+The meaning line is written once, when the entry is created; editing `definition:` later doesn't update it. Hover previews and exports skip the line while it still matches the definition, so the meaning isn't shown twice. Turn it off with *Write the meaning in new entry notes* if you don't want it. Entries made before 0.23 used `Translates *water*.` instead, which is still recognised.
+
 ---
 
 ## Cypher rules (Mode A use case)

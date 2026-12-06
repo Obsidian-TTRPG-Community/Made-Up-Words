@@ -4,6 +4,7 @@
 
 import { App, Modal, Setting } from "obsidian";
 import type { ExportFormat } from "./export-format";
+import { baseLanguage } from "./base-language";
 
 export interface ExportRequest {
   languages: string[];
@@ -105,8 +106,10 @@ export class ExportModal extends Modal {
 
     if (this.state.format === "markdown") {
       new Setting(contentEl)
-        .setName("Add English index")
-        .setDesc("A second list sorted by English meaning, for looking words up the other way.")
+        .setName(`Add ${baseLanguage()} index`)
+        .setDesc(
+          `A second list sorted by ${baseLanguage()} meaning, for looking words up the other way.`
+        )
         .addToggle((t) =>
           t.setValue(this.state.englishIndex).onChange((v) => {
             this.state.englishIndex = v;

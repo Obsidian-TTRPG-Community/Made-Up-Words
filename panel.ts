@@ -7,6 +7,7 @@
 // dictionary entry for the active language.
 
 import { ItemView, WorkspaceLeaf, MarkdownView, TFile, Notice } from "obsidian";
+import { baseLanguage } from "./base-language";
 import type ConlangPlugin from "./main";
 import { DictionaryEntry, InflectedForm } from "./types";
 import { applyCypherReverse } from "./cypher";
@@ -212,7 +213,7 @@ export class TranslationPanelView extends ItemView {
         const star = chip.createSpan({ cls: "conlang-lang-chip-star" });
         star.setText(isPrimary ? "★" : "☆");
         star.title = isPrimary
-          ? `${lang.name} is the primary language. New entries go here and English→conlang targets this language.`
+          ? `${lang.name} is the primary language. New entries go here and ${baseLanguage()}→conlang targets this language.`
           : isActive
             ? `Click the star to make ${lang.name} the primary language.`
             : "Activate this language first to make it primary.";
@@ -352,7 +353,7 @@ export class TranslationPanelView extends ItemView {
     });
     const hint = this.translateEmptyEl.createDiv({ cls: "conlang-empty-hint" });
     hint.setText(
-      "This tab updates automatically as you select text. Select English to see how it translates, or select a conlang word to see its dictionary entry. For free-form typing, use the translator tab instead."
+      `This tab updates automatically as you select text. Select ${baseLanguage()} to see how it translates, or select a conlang word to see its dictionary entry. For free-form typing, use the translator tab instead.`
     );
 
     this.translateBodyEl = this.tabContentEl.createDiv({
@@ -563,13 +564,13 @@ export class TranslationPanelView extends ItemView {
     const lang = this.plugin.getActiveLanguage();
 
     if (direction === "english-to-conlang") {
-      this.sourceLabel.setText("English");
+      this.sourceLabel.setText(baseLanguage());
       this.translationLabel.setText(lang ? lang.name : "Language");
       this.sourceText.setText(text);
       this.translationText.setText(this.plugin.translateToConlang(text));
     } else {
       this.sourceLabel.setText(lang ? lang.name : "Language");
-      this.translationLabel.setText("English");
+      this.translationLabel.setText(baseLanguage());
       this.sourceText.setText(text);
       this.translationText.setText(this.translateConlangToEnglish(text));
     }
@@ -863,7 +864,7 @@ export class TranslationPanelView extends ItemView {
         cls: "conlang-panel-btn",
       });
       createBtn.title =
-        "Create a dictionary entry mapping this English text to its cyphered form.";
+        `Create a dictionary entry mapping this ${baseLanguage()} text to its cyphered form.`;
       createBtn.addEventListener("click", () => {
         void this.plugin.createDictionaryEntryForText(text);
       });
@@ -1027,7 +1028,7 @@ export class TranslationPanelView extends ItemView {
     const primaryName = primary?.name ?? "Language";
 
     if (this.translatorDirection === "english-to-conlang") {
-      this.translatorSourceLabel?.setText("English");
+      this.translatorSourceLabel?.setText(baseLanguage());
       // English → conlang always targets the primary (cypher can only output
       // one language). When there are multiple actives, make this explicit
       // so users know what's happening.
@@ -1046,7 +1047,7 @@ export class TranslationPanelView extends ItemView {
       } else {
         this.translatorSourceLabel?.setText(primaryName);
       }
-      this.translatorTargetLabel?.setText("English");
+      this.translatorTargetLabel?.setText(baseLanguage());
     }
   }
 
@@ -1577,7 +1578,7 @@ export class TranslationPanelView extends ItemView {
         const hint = this.browserEmptyEl.createDiv({ cls: "conlang-empty-hint" });
         hint.setText(
           primary
-            ? `Add your first word by clicking + Word at the top, or highlight any English text in a note and use the "Create dictionary entry from selection" command. Words are saved as markdown files in ${primary.dictionaryFolder}.`
+            ? `Add your first word by clicking + Word at the top, or highlight any ${baseLanguage()} text in a note and use the "Create dictionary entry from selection" command. Words are saved as markdown files in ${primary.dictionaryFolder}.`
             : "Activate at least one language in Settings → Conlang to start adding entries."
         );
       }

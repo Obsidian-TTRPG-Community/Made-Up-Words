@@ -6,6 +6,7 @@
 // (from selection) and only asks for POS.
 
 import { App, Modal, Notice } from "obsidian";
+import { aBaseLanguage, baseLanguage } from "./base-language";
 
 export interface WordCreationResult {
   conlangWord: string;
@@ -55,7 +56,7 @@ export class WordCreationModal extends Modal {
     const { contentEl } = this;
     contentEl.createEl("h3", { text: "Add a word" });
 
-    contentEl.createDiv({ cls: "conlang-modal-label", text: "English meaning" });
+    contentEl.createDiv({ cls: "conlang-modal-label", text: `${baseLanguage()} meaning` });
     this.englishInput = contentEl.createEl("input", { type: "text" });
     // The sentence-case rule reads the full stop in "e.g." as a sentence
     // boundary and asks for the next word to be capitalised ("E.g. Noun").
@@ -70,13 +71,13 @@ export class WordCreationModal extends Modal {
     contentEl.createDiv({ cls: "conlang-modal-label", text: "Made-up word" });
     const conlangRow = contentEl.createDiv({ cls: "conlang-modal-derive-row" });
     this.conlangInput = conlangRow.createEl("input", { type: "text" });
-    this.conlangInput.placeholder = "Type your invented word, or derive it from English";
+    this.conlangInput.placeholder = `Type your invented word, or derive it from ${baseLanguage()}`;
     this.conlangInput.addClass("conlang-modal-input");
     this.conlangInput.addEventListener("input", () => {
       this.conlangWord = this.conlangInput.value;
     });
     const deriveBtn = conlangRow.createEl("button", { text: "Cypher", cls: "conlang-panel-btn" });
-    deriveBtn.title = "Run the English meaning through your cypher rules and use the result. You can edit it afterwards.";
+    deriveBtn.title = `Run the ${baseLanguage()} meaning through your cypher rules and use the result. You can edit it afterwards.`;
     deriveBtn.addEventListener("click", (e) => {
       e.preventDefault();
       this.deriveFromEnglish();
@@ -123,7 +124,7 @@ export class WordCreationModal extends Modal {
   private deriveFromEnglish() {
     const src = this.englishDefinition.trim();
     if (!src) {
-      new Notice("Made Up Words: type an English meaning first");
+      new Notice(`Made Up Words: type ${aBaseLanguage()} meaning first`);
       this.englishInput.focus();
       return;
     }
@@ -143,7 +144,7 @@ export class WordCreationModal extends Modal {
       return;
     }
     if (!e) {
-      new Notice("Made Up Words: give the word an English meaning");
+      new Notice(`Made Up Words: give the word ${aBaseLanguage()} meaning`);
       this.englishInput.focus();
       return;
     }

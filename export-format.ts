@@ -10,6 +10,7 @@
 //     future import command.
 
 import type { DictionaryEntry, InflectionRule } from "./types";
+import { isMeaningLine } from "./body-preview";
 
 export type ExportFormat = "markdown" | "csv" | "json";
 
@@ -29,8 +30,10 @@ export interface ExportLanguage {
 }
 
 export interface ExportOptions {
-  /** Markdown only: append an English → conlang index per language. */
+  /** Markdown only: append a base-language → conlang index per language. */
   englishIndex: boolean;
+  /** Base-language display name for the index heading, e.g. "Common". */
+  baseLanguage?: string;
   /** Date stamp shown in the export header, e.g. "2026-11-16". */
   date: string;
   /** Plugin version, recorded in the JSON header. */
@@ -58,10 +61,10 @@ export function isNameEntry(entry: DictionaryEntry): boolean {
 
 /**
  * Extract the freeform part of an entry note: strip frontmatter, the
- * template's `# word` heading, and the auto-generated "Translates *x*." line.
+ * template's `# word` heading, and the auto-generated meaning line.
  * Unlike extractBodyPreview this keeps every paragraph, untruncated.
  */
-export function extractExportBody(content: string, word: string): string {
+export function extractExportBody(content: string, word: string, definition?: string): string {
   let body = content.replace(/^\uFEFF/, "");
   if (body.startsWith("---")) {
     const end = body.indexOf("\n---", 3);
@@ -85,7 +88,7 @@ export function extractExportBody(content: string, word: string): string {
       }
       skippedTitle = true;
     }
-    if (/^Translates \*[^*]+\*\.?$/.test(line)) continue;
+    if (isMeaningLine(line, definition)) continue;
     kept.push(raw.replace(/\s+$/, ""));
   }
   return kept.join("\n").replace(/\n{3,}/g, "\n\n").trim();
@@ -151,7 +154,11 @@ function renderMarkdownEntry(entry: DictionaryEntry, body: string | undefined): 
   return out;
 }
 
-function renderEnglishIndex(entries: DictionaryEntry[], language: string): string[] {
+function renderEnglishIndex(
+  entries: DictionaryEntry[],
+  language: string,
+  base: string
+): string[] {
   const index = new Map<string, { display: string; words: string[] }>();
   for (const entry of entries) {
     for (const sense of entry.definition.split(/[,;]/)) {
@@ -167,7 +174,7 @@ function renderEnglishIndex(entries: DictionaryEntry[], language: string): strin
     collator.compare(a.display, b.display)
   );
   if (rows.length === 0) return [];
-  const out = [`## English → ${escapeMd(language)}`, ""];
+  const out = [`## ${escapeMd(base)} → ${escapeMd(language)}`, ""];
   for (const row of rows) {
     out.push(
       `- ${escapeMd(row.display)} — ${row.words.map((w) => `**${escapeMd(w)}**`).join(", ")}`
@@ -202,7 +209,7 @@ export function toMarkdown(languages: ExportLanguage[], opts: ExportOptions): st
       out.push(...renderMarkdownEntry(entry, lang.bodies?.get(entry.path)), "");
     }
     if (opts.englishIndex) {
-      const idx = renderEnglishIndex(lang.entries, lang.name);
+      const idx = renderEnglishIndex(lang.entries, lang.name, opts.baseLanguage ?? "English");
       // Nest the index under the language heading in multi-language exports.
       if (!single && idx.length > 0) idx[0] = "#" + idx[0];
       out.push(...idx);

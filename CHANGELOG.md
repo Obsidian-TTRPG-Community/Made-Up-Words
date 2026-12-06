@@ -6,6 +6,31 @@ This project is pre-1.0. Expect rough edges and occasional breaking changes to
 settings or data formats. Where a change affects existing data, migration is
 handled automatically on load.
 
+## [0.23.0] - Base language name and meaning line
+
+### Added
+- **Rename "English".** New *Base language name* setting (Settings → Base
+  language). Call the language your words translate from whatever your
+  setting calls it, such as "Common", and the plugin's labels, hover and
+  highlighting settings, the side panel, the add-word and add-name modals,
+  notices, and the export's index heading all use that name. Defaults to
+  "English", so nothing changes unless you set it. The grammar explanations
+  still say "English", since they describe real English. The *Translate
+  selection to …* command picks up the new name after a plugin reload.
+- **Meaning line in every new entry.** New entries now get a visible
+  `**English:** water` line (labelled with your base-language name) under the
+  heading, so the meaning shows even with properties hidden. Previously only
+  *Add selection to dictionary* wrote a meaning line; *Add a word* and *Add a
+  name* now do too. Can be turned off with *Write the meaning in new entry
+  notes*. Requested by Anna on Discord.
+
+### Changed
+- The meaning line written by *Add selection to dictionary* changes from
+  `Translates *water*.` to the labelled `**English:** water` form. Existing
+  notes are untouched, and both forms are skipped by hover previews and exports.
+  The labelled form is only skipped while it matches the entry's definition,
+  so your own bold lines are left alone and a stale line still shows.
+
 ## [0.22.0] - Export dictionary
 
 ### Added

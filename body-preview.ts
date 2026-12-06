@@ -2,13 +2,31 @@
 // to unit-test outside the plugin context.
 
 /**
+ * True for the meaning line the plugin writes into new entry notes. Two
+ * shapes exist:
+ *   - `Translates *water*.` (the original template, kept for older notes)
+ *   - `**Common:** water` (v0.23+, labelled with the base-language name)
+ * The labelled shape is only recognised when its text matches the entry's
+ * definition, so a bold "**Note:** …" line the user wrote is never mistaken
+ * for it — and a stale line left behind after the definition was edited
+ * shows up rather than being silently hidden.
+ */
+export function isMeaningLine(line: string, definition?: string): boolean {
+  const t = line.trim();
+  if (/^Translates \*[^*]+\*\.?$/.test(t)) return true;
+  if (definition === undefined) return false;
+  const m = /^\*\*[^*]+:\*\*\s*(.*)$/.exec(t);
+  return !!m && m[1].trim() === definition.trim();
+}
+
+/**
  * Extract the first meaningful paragraph from a markdown note's body.
  * Skips frontmatter, H1 headings, and blank lines. Returns at most ~200 chars.
  *
  * Used to build a body preview for proper-noun entries so their hover
  * tooltip can show the worldbuilding context, not just the bare definition.
  */
-export function extractBodyPreview(content: string): string {
+export function extractBodyPreview(content: string, definition?: string): string {
   let body = content;
 
   // Strip YAML frontmatter
@@ -20,7 +38,7 @@ export function extractBodyPreview(content: string): string {
   }
 
   // Walk lines, skipping headings, blanks, and the auto-generated
-  // "Translates *foo*" line our entry template creates.
+  // meaning line our entry templates create (see isMeaningLine).
   const lines = body.split(/\r?\n/);
   const paragraph: string[] = [];
   let inParagraph = false;
@@ -43,7 +61,7 @@ export function extractBodyPreview(content: string): string {
       }
       continue;
     }
-    if (/^Translates \*[^*]+\*\.?$/.test(line)) continue;
+    if (isMeaningLine(line, definition)) continue;
     paragraph.push(line);
     inParagraph = true;
   }

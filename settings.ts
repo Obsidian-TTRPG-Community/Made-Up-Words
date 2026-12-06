@@ -11,6 +11,7 @@ import { App, PluginSettingTab, Setting, Notice, Modal } from "obsidian";
 import type ConlangPlugin from "./main";
 import { ConlangSettings, CypherSheet, HashType, LanguageConfig } from "./types";
 import { INFLECTION_PRESETS, findPreset } from "./presets";
+import { aBaseLanguage, baseLanguage, DEFAULT_BASE_LANGUAGE } from "./base-language";
 
 export class ConlangSettingTab extends PluginSettingTab {
   plugin: ConlangPlugin;
@@ -48,6 +49,7 @@ export class ConlangSettingTab extends PluginSettingTab {
     containerEl.addClass("conlang-settings");
 
     this.renderLanguageOverview(containerEl);
+    this.renderBaseLanguageSection(containerEl);
     this.renderHoverSection(containerEl);
     this.renderHighlightSection(containerEl);
     this.renderMatchingSection(containerEl);
@@ -211,13 +213,13 @@ export class ConlangSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("Show English to conlang translations")
+      .setName(`Show ${baseLanguage()} to conlang translations`)
       .setDesc(
-        "Hovering an English word shows the conlang words that mean it. Turn " +
-          "this off if your made-up words are being mistaken for English. It " +
-          "also switches off the cypher preview below, which transforms hovered " +
+        `Hovering ${aBaseLanguage()} word shows the conlang words that mean it. ` +
+          `Turn this off if your made-up words are being mistaken for ${baseLanguage()}. ` +
+          "It also switches off the cypher preview below, which transforms hovered " +
           "text the same way. A word that's already one of your headwords is " +
-          "never treated as English, whichever way this is set."
+          `never treated as ${baseLanguage()}, whichever way this is set.`
       )
       .addToggle((tg) =>
         tg.setValue(this.plugin.settings.hoverEnglish).onChange(async (v) => {
@@ -233,7 +235,7 @@ export class ConlangSettingTab extends PluginSettingTab {
       .setDesc(
         "What to show when you hover a word that isn't in the dictionary. " +
           "'Cypher preview' shows a phonological placeholder; 'Nothing' shows no tooltip. " +
-          "The cypher preview is an English to conlang transformation, so this " +
+          `The cypher preview is ${aBaseLanguage()} to conlang transformation, so this ` +
           "only applies while that direction is on."
       )
       .addDropdown((dd) => {
@@ -296,10 +298,10 @@ export class ConlangSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("Highlight translatable English words")
+      .setName(`Highlight translatable ${baseLanguage()} words`)
       .setDesc(
-        "Mark English words the dictionary can translate. Handy for spotting " +
-          "coverage, but noisier in English-heavy notes."
+        `Mark ${baseLanguage()} words the dictionary can translate. Handy for ` +
+          `spotting coverage, but noisier in ${baseLanguage()}-heavy notes.`
       )
       .addToggle((tg) =>
         tg.setValue(this.plugin.settings.highlightEnglish).onChange(async (v) => {
@@ -316,7 +318,7 @@ export class ConlangSettingTab extends PluginSettingTab {
       .setDesc(
         "Treat capitalized and lowercase conlang words as different entries " +
           "(e.g. a proper noun 'Sol' vs a common noun 'sol'). Affects dictionary " +
-          "headwords, aliases, and phrase matching. English-side lookups stay " +
+          `headwords, aliases, and phrase matching. ${baseLanguage()}-side lookups stay ` +
           "case-insensitive. Changing this reloads the dictionary."
       )
       .addToggle((tg) =>
@@ -339,6 +341,45 @@ export class ConlangSettingTab extends PluginSettingTab {
       .addToggle((tg) =>
         tg.setValue(this.plugin.settings.showFormsInTooltip).onChange(async (v) => {
           this.plugin.settings.showFormsInTooltip = v;
+          await this.plugin.saveSettings();
+        })
+      );
+  }
+
+  private renderBaseLanguageSection(containerEl: HTMLElement): void {
+    new Setting(containerEl).setName("Base language").setHeading();
+    new Setting(containerEl)
+      .setName("Base language name")
+      .setDesc(
+        "What to call the language your made-up words translate from. Leave it " +
+          "as English, or use your setting's name for it, such as Common. Used " +
+          "in labels, tooltips, and the meaning line below. The command palette " +
+          "picks up a new name after Obsidian restarts or the plugin is reloaded."
+      )
+      .addText((t) =>
+        t
+          .setPlaceholder(DEFAULT_BASE_LANGUAGE)
+          .setValue(
+            this.plugin.settings.baseLanguageName === DEFAULT_BASE_LANGUAGE
+              ? ""
+              : this.plugin.settings.baseLanguageName
+          )
+          .onChange(async (v) => {
+            this.plugin.settings.baseLanguageName = v.trim() || DEFAULT_BASE_LANGUAGE;
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName("Write the meaning in new entry notes")
+      .setDesc(
+        `Adds a line such as "${baseLanguage()}: water" under the heading of ` +
+          "each new entry, so the meaning shows even with properties hidden. " +
+          "It's written once: editing the definition later doesn't update it."
+      )
+      .addToggle((tg) =>
+        tg.setValue(this.plugin.settings.writeMeaningLine).onChange(async (v) => {
+          this.plugin.settings.writeMeaningLine = v;
           await this.plugin.saveSettings();
         })
       );
@@ -477,7 +518,9 @@ export class ConlangSettingTab extends PluginSettingTab {
     if (isActive && !isPrimary) {
       new Setting(body)
         .setName("Primary language")
-        .setDesc("Target for English-to-conlang translation and default save folder for new entries.")
+        .setDesc(
+          `Target for ${baseLanguage()}-to-conlang translation and default save folder for new entries.`
+        )
         .addButton((b) =>
           b.setButtonText("Make primary").onClick(async () => {
             this.plugin.settings.primaryLanguage = lang.name;

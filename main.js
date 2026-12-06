@@ -87,7 +87,9 @@ var DEFAULT_SETTINGS = {
   highlightConlang: true,
   highlightEnglish: true,
   caseSensitiveMatching: false,
-  showFormsInTooltip: true
+  showFormsInTooltip: true,
+  baseLanguageName: "English",
+  writeMeaningLine: true
 };
 
 // cypher.ts
@@ -189,11 +191,11 @@ function applySheet(text, sheet) {
   return out.join("");
 }
 function applyCypher(text, sheets) {
-  let current = text;
+  let current2 = text;
   for (const sheet of sheets) {
-    current = applySheet(current, sheet);
+    current2 = applySheet(current2, sheet);
   }
-  return current;
+  return current2;
 }
 function applyCypherReverse(text, sheets) {
   const reversedSheets = sheets.slice().reverse().map((s) => ({
@@ -213,7 +215,14 @@ function applyCypherReverse(text, sheets) {
 var import_obsidian = require("obsidian");
 
 // body-preview.ts
-function extractBodyPreview(content) {
+function isMeaningLine(line, definition) {
+  const t = line.trim();
+  if (/^Translates \*[^*]+\*\.?$/.test(t)) return true;
+  if (definition === void 0) return false;
+  const m = /^\*\*[^*]+:\*\*\s*(.*)$/.exec(t);
+  return !!m && m[1].trim() === definition.trim();
+}
+function extractBodyPreview(content, definition) {
   let body = content;
   if (body.startsWith("---")) {
     const end = body.indexOf("\n---", 3);
@@ -238,7 +247,7 @@ function extractBodyPreview(content) {
       }
       continue;
     }
-    if (/^Translates \*[^*]+\*\.?$/.test(line)) continue;
+    if (isMeaningLine(line, definition)) continue;
     paragraph.push(line);
     inParagraph = true;
   }
@@ -625,7 +634,7 @@ var _Dictionary = class _Dictionary {
       items.map(async ({ entry, file }) => {
         try {
           const content = await this.app.vault.cachedRead(file);
-          entry.bodyPreview = extractBodyPreview(content);
+          entry.bodyPreview = extractBodyPreview(content, entry.definition);
         } catch (e) {
         }
       })
@@ -1001,6 +1010,23 @@ function findPreset(id) {
   return INFLECTION_PRESETS.find((p) => p.id === id);
 }
 
+// base-language.ts
+var DEFAULT_BASE_LANGUAGE = "English";
+var current = DEFAULT_BASE_LANGUAGE;
+function baseLanguage() {
+  return current;
+}
+function setBaseLanguage(name) {
+  const trimmed = (name != null ? name : "").trim();
+  current = trimmed || DEFAULT_BASE_LANGUAGE;
+}
+function meaningLine(definition) {
+  return `**${current}:** ${definition.trim()}`;
+}
+function aBaseLanguage() {
+  return `${/^[aeiou]/i.test(current) ? "an" : "a"} ${current}`;
+}
+
 // settings.ts
 var ConlangSettingTab = class extends import_obsidian2.PluginSettingTab {
   constructor(app, plugin) {
@@ -1032,6 +1058,7 @@ var ConlangSettingTab = class extends import_obsidian2.PluginSettingTab {
     containerEl.empty();
     containerEl.addClass("conlang-settings");
     this.renderLanguageOverview(containerEl);
+    this.renderBaseLanguageSection(containerEl);
     this.renderHoverSection(containerEl);
     this.renderHighlightSection(containerEl);
     this.renderMatchingSection(containerEl);
@@ -1159,8 +1186,8 @@ var ConlangSettingTab = class extends import_obsidian2.PluginSettingTab {
         await this.plugin.saveSettings();
       })
     );
-    new import_obsidian2.Setting(containerEl).setName("Show English to conlang translations").setDesc(
-      "Hovering an English word shows the conlang words that mean it. Turn this off if your made-up words are being mistaken for English. It also switches off the cypher preview below, which transforms hovered text the same way. A word that's already one of your headwords is never treated as English, whichever way this is set."
+    new import_obsidian2.Setting(containerEl).setName(`Show ${baseLanguage()} to conlang translations`).setDesc(
+      `Hovering ${aBaseLanguage()} word shows the conlang words that mean it. Turn this off if your made-up words are being mistaken for ${baseLanguage()}. It also switches off the cypher preview below, which transforms hovered text the same way. A word that's already one of your headwords is never treated as ${baseLanguage()}, whichever way this is set.`
     ).addToggle(
       (tg) => tg.setValue(this.plugin.settings.hoverEnglish).onChange(async (v) => {
         this.plugin.settings.hoverEnglish = v;
@@ -1169,7 +1196,7 @@ var ConlangSettingTab = class extends import_obsidian2.PluginSettingTab {
       })
     );
     new import_obsidian2.Setting(containerEl).setName("Fallback for unknown words").setDesc(
-      "What to show when you hover a word that isn't in the dictionary. 'Cypher preview' shows a phonological placeholder; 'Nothing' shows no tooltip. The cypher preview is an English to conlang transformation, so this only applies while that direction is on."
+      `What to show when you hover a word that isn't in the dictionary. 'Cypher preview' shows a phonological placeholder; 'Nothing' shows no tooltip. The cypher preview is ${aBaseLanguage()} to conlang transformation, so this only applies while that direction is on.`
     ).addDropdown((dd) => {
       dd.addOption("cypher", "Cypher preview");
       dd.addOption("nothing", "Nothing");
@@ -1213,8 +1240,8 @@ var ConlangSettingTab = class extends import_obsidian2.PluginSettingTab {
         await this.plugin.saveSettings();
       })
     );
-    new import_obsidian2.Setting(containerEl).setName("Highlight translatable English words").setDesc(
-      "Mark English words the dictionary can translate. Handy for spotting coverage, but noisier in English-heavy notes."
+    new import_obsidian2.Setting(containerEl).setName(`Highlight translatable ${baseLanguage()} words`).setDesc(
+      `Mark ${baseLanguage()} words the dictionary can translate. Handy for spotting coverage, but noisier in ${baseLanguage()}-heavy notes.`
     ).addToggle(
       (tg) => tg.setValue(this.plugin.settings.highlightEnglish).onChange(async (v) => {
         this.plugin.settings.highlightEnglish = v;
@@ -1225,7 +1252,7 @@ var ConlangSettingTab = class extends import_obsidian2.PluginSettingTab {
   renderMatchingSection(containerEl) {
     new import_obsidian2.Setting(containerEl).setName("Word matching").setHeading();
     new import_obsidian2.Setting(containerEl).setName("Case-sensitive matching").setDesc(
-      "Treat capitalized and lowercase conlang words as different entries (e.g. a proper noun 'Sol' vs a common noun 'sol'). Affects dictionary headwords, aliases, and phrase matching. English-side lookups stay case-insensitive. Changing this reloads the dictionary."
+      `Treat capitalized and lowercase conlang words as different entries (e.g. a proper noun 'Sol' vs a common noun 'sol'). Affects dictionary headwords, aliases, and phrase matching. ${baseLanguage()}-side lookups stay case-insensitive. Changing this reloads the dictionary.`
     ).addToggle(
       (tg) => tg.setValue(this.plugin.settings.caseSensitiveMatching).onChange(async (v) => {
         this.plugin.settings.caseSensitiveMatching = v;
@@ -1240,6 +1267,27 @@ var ConlangSettingTab = class extends import_obsidian2.PluginSettingTab {
     ).addToggle(
       (tg) => tg.setValue(this.plugin.settings.showFormsInTooltip).onChange(async (v) => {
         this.plugin.settings.showFormsInTooltip = v;
+        await this.plugin.saveSettings();
+      })
+    );
+  }
+  renderBaseLanguageSection(containerEl) {
+    new import_obsidian2.Setting(containerEl).setName("Base language").setHeading();
+    new import_obsidian2.Setting(containerEl).setName("Base language name").setDesc(
+      "What to call the language your made-up words translate from. Leave it as English, or use your setting's name for it, such as Common. Used in labels, tooltips, and the meaning line below. The command palette picks up a new name after Obsidian restarts or the plugin is reloaded."
+    ).addText(
+      (t) => t.setPlaceholder(DEFAULT_BASE_LANGUAGE).setValue(
+        this.plugin.settings.baseLanguageName === DEFAULT_BASE_LANGUAGE ? "" : this.plugin.settings.baseLanguageName
+      ).onChange(async (v) => {
+        this.plugin.settings.baseLanguageName = v.trim() || DEFAULT_BASE_LANGUAGE;
+        await this.plugin.saveSettings();
+      })
+    );
+    new import_obsidian2.Setting(containerEl).setName("Write the meaning in new entry notes").setDesc(
+      `Adds a line such as "${baseLanguage()}: water" under the heading of each new entry, so the meaning shows even with properties hidden. It's written once: editing the definition later doesn't update it.`
+    ).addToggle(
+      (tg) => tg.setValue(this.plugin.settings.writeMeaningLine).onChange(async (v) => {
+        this.plugin.settings.writeMeaningLine = v;
         await this.plugin.saveSettings();
       })
     );
@@ -1342,7 +1390,9 @@ var ConlangSettingTab = class extends import_obsidian2.PluginSettingTab {
       })
     );
     if (isActive && !isPrimary) {
-      new import_obsidian2.Setting(body).setName("Primary language").setDesc("Target for English-to-conlang translation and default save folder for new entries.").addButton(
+      new import_obsidian2.Setting(body).setName("Primary language").setDesc(
+        `Target for ${baseLanguage()}-to-conlang translation and default save folder for new entries.`
+      ).addButton(
         (b) => b.setButtonText("Make primary").onClick(async () => {
           this.plugin.settings.primaryLanguage = lang.name;
           await this.plugin.saveSettings();
@@ -2072,7 +2122,7 @@ var _TranslationPanelView = class _TranslationPanelView extends import_obsidian3
         });
         const star = chip.createSpan({ cls: "conlang-lang-chip-star" });
         star.setText(isPrimary ? "\u2605" : "\u2606");
-        star.title = isPrimary ? `${lang.name} is the primary language. New entries go here and English\u2192conlang targets this language.` : isActive ? `Click the star to make ${lang.name} the primary language.` : "Activate this language first to make it primary.";
+        star.title = isPrimary ? `${lang.name} is the primary language. New entries go here and ${baseLanguage()}\u2192conlang targets this language.` : isActive ? `Click the star to make ${lang.name} the primary language.` : "Activate this language first to make it primary.";
         if (isActive) {
           star.addEventListener("click", (e) => {
             e.stopPropagation();
@@ -2112,20 +2162,20 @@ var _TranslationPanelView = class _TranslationPanelView extends import_obsidian3
    */
   async toggleLanguageActive(name) {
     const settings = this.plugin.settings;
-    const current = new Set(settings.activeLanguages);
-    if (current.has(name)) {
-      if (current.size <= 1) {
+    const current2 = new Set(settings.activeLanguages);
+    if (current2.has(name)) {
+      if (current2.size <= 1) {
         new import_obsidian3.Notice("Made Up Words: at least one language must be active.");
         return;
       }
-      current.delete(name);
+      current2.delete(name);
       if (settings.primaryLanguage === name) {
-        settings.primaryLanguage = Array.from(current)[0];
+        settings.primaryLanguage = Array.from(current2)[0];
       }
     } else {
-      current.add(name);
+      current2.add(name);
     }
-    settings.activeLanguages = Array.from(current);
+    settings.activeLanguages = Array.from(current2);
     await this.plugin.saveSettings();
     await this.plugin.reloadActiveLanguage();
     this.renderHeader();
@@ -2194,7 +2244,7 @@ var _TranslationPanelView = class _TranslationPanelView extends import_obsidian3
     });
     const hint = this.translateEmptyEl.createDiv({ cls: "conlang-empty-hint" });
     hint.setText(
-      "This tab updates automatically as you select text. Select English to see how it translates, or select a conlang word to see its dictionary entry. For free-form typing, use the translator tab instead."
+      `This tab updates automatically as you select text. Select ${baseLanguage()} to see how it translates, or select a conlang word to see its dictionary entry. For free-form typing, use the translator tab instead.`
     );
     this.translateBodyEl = this.tabContentEl.createDiv({
       cls: "conlang-panel-body conlang-hidden"
@@ -2349,13 +2399,13 @@ var _TranslationPanelView = class _TranslationPanelView extends import_obsidian3
     this.setTranslationBlockVisible(true);
     const lang = this.plugin.getActiveLanguage();
     if (direction === "english-to-conlang") {
-      this.sourceLabel.setText("English");
+      this.sourceLabel.setText(baseLanguage());
       this.translationLabel.setText(lang ? lang.name : "Language");
       this.sourceText.setText(text);
       this.translationText.setText(this.plugin.translateToConlang(text));
     } else {
       this.sourceLabel.setText(lang ? lang.name : "Language");
-      this.translationLabel.setText("English");
+      this.translationLabel.setText(baseLanguage());
       this.sourceText.setText(text);
       this.translationText.setText(this.translateConlangToEnglish(text));
     }
@@ -2593,7 +2643,7 @@ var _TranslationPanelView = class _TranslationPanelView extends import_obsidian3
         text: "Save to dictionary",
         cls: "conlang-panel-btn"
       });
-      createBtn.title = "Create a dictionary entry mapping this English text to its cyphered form.";
+      createBtn.title = `Create a dictionary entry mapping this ${baseLanguage()} text to its cyphered form.`;
       createBtn.addEventListener("click", () => {
         void this.plugin.createDictionaryEntryForText(text);
       });
@@ -2729,7 +2779,7 @@ var _TranslationPanelView = class _TranslationPanelView extends import_obsidian3
     const activeLangs = this.plugin.getActiveLanguages();
     const primaryName = (_a = primary == null ? void 0 : primary.name) != null ? _a : "Language";
     if (this.translatorDirection === "english-to-conlang") {
-      (_b = this.translatorSourceLabel) == null ? void 0 : _b.setText("English");
+      (_b = this.translatorSourceLabel) == null ? void 0 : _b.setText(baseLanguage());
       if (activeLangs.length > 1) {
         (_c = this.translatorTargetLabel) == null ? void 0 : _c.setText(`${primaryName} (primary)`);
       } else {
@@ -2743,7 +2793,7 @@ var _TranslationPanelView = class _TranslationPanelView extends import_obsidian3
       } else {
         (_f = this.translatorSourceLabel) == null ? void 0 : _f.setText(primaryName);
       }
-      (_g = this.translatorTargetLabel) == null ? void 0 : _g.setText("English");
+      (_g = this.translatorTargetLabel) == null ? void 0 : _g.setText(baseLanguage());
     }
   }
   scheduleTranslatorTranslation() {
@@ -3194,7 +3244,7 @@ var _TranslationPanelView = class _TranslationPanelView extends import_obsidian3
         });
         const hint = this.browserEmptyEl.createDiv({ cls: "conlang-empty-hint" });
         hint.setText(
-          primary ? `Add your first word by clicking + Word at the top, or highlight any English text in a note and use the "Create dictionary entry from selection" command. Words are saved as markdown files in ${primary.dictionaryFolder}.` : "Activate at least one language in Settings \u2192 Conlang to start adding entries."
+          primary ? `Add your first word by clicking + Word at the top, or highlight any ${baseLanguage()} text in a note and use the "Create dictionary entry from selection" command. Words are saved as markdown files in ${primary.dictionaryFolder}.` : "Activate at least one language in Settings \u2192 Conlang to start adding entries."
         );
       }
       return;
@@ -3491,7 +3541,7 @@ var NameCreationModal = class extends import_obsidian5.Modal {
     window.setTimeout(() => this.conlangInput.focus(), 0);
     const deriveBlock = contentEl.createDiv({ cls: "conlang-modal-derive" });
     const deriveLabel = deriveBlock.createDiv({ cls: "conlang-modal-derive-label" });
-    deriveLabel.setText("\u2026or derive from an English word:");
+    deriveLabel.setText(`\u2026or derive from ${aBaseLanguage()} word:`);
     const deriveRow = deriveBlock.createDiv({ cls: "conlang-modal-derive-row" });
     this.deriveInput = deriveRow.createEl("input", { type: "text" });
     this.deriveInput.placeholder = "e.g. darkness, river, oath";
@@ -3506,7 +3556,7 @@ var NameCreationModal = class extends import_obsidian5.Modal {
       }
     });
     const deriveBtn = deriveRow.createEl("button", { text: "Cypher", cls: "conlang-panel-btn" });
-    deriveBtn.title = "Run the English word through your active cypher rules and copy the result into the name field.";
+    deriveBtn.title = `Run the ${baseLanguage()} word through your active cypher rules and copy the result into the name field.`;
     deriveBtn.addEventListener("click", (e) => {
       e.preventDefault();
       this.applyCypher();
@@ -3548,7 +3598,7 @@ var NameCreationModal = class extends import_obsidian5.Modal {
   applyCypher() {
     const src = this.deriveFromEnglish.trim();
     if (!src) {
-      new import_obsidian5.Notice("Made Up Words: type an English word to derive from first");
+      new import_obsidian5.Notice(`Made Up Words: type ${aBaseLanguage()} word to derive from first`);
       return;
     }
     const out = this.cypherFn(src);
@@ -3717,7 +3767,7 @@ var WordCreationModal = class extends import_obsidian7.Modal {
   onOpen() {
     const { contentEl } = this;
     contentEl.createEl("h3", { text: "Add a word" });
-    contentEl.createDiv({ cls: "conlang-modal-label", text: "English meaning" });
+    contentEl.createDiv({ cls: "conlang-modal-label", text: `${baseLanguage()} meaning` });
     this.englishInput = contentEl.createEl("input", { type: "text" });
     this.englishInput.placeholder = "e.g. water, to walk, red";
     this.englishInput.addClass("conlang-modal-input");
@@ -3728,13 +3778,13 @@ var WordCreationModal = class extends import_obsidian7.Modal {
     contentEl.createDiv({ cls: "conlang-modal-label", text: "Made-up word" });
     const conlangRow = contentEl.createDiv({ cls: "conlang-modal-derive-row" });
     this.conlangInput = conlangRow.createEl("input", { type: "text" });
-    this.conlangInput.placeholder = "Type your invented word, or derive it from English";
+    this.conlangInput.placeholder = `Type your invented word, or derive it from ${baseLanguage()}`;
     this.conlangInput.addClass("conlang-modal-input");
     this.conlangInput.addEventListener("input", () => {
       this.conlangWord = this.conlangInput.value;
     });
     const deriveBtn = conlangRow.createEl("button", { text: "Cypher", cls: "conlang-panel-btn" });
-    deriveBtn.title = "Run the English meaning through your cypher rules and use the result. You can edit it afterwards.";
+    deriveBtn.title = `Run the ${baseLanguage()} meaning through your cypher rules and use the result. You can edit it afterwards.`;
     deriveBtn.addEventListener("click", (e) => {
       e.preventDefault();
       this.deriveFromEnglish();
@@ -3774,7 +3824,7 @@ var WordCreationModal = class extends import_obsidian7.Modal {
   deriveFromEnglish() {
     const src = this.englishDefinition.trim();
     if (!src) {
-      new import_obsidian7.Notice("Made Up Words: type an English meaning first");
+      new import_obsidian7.Notice(`Made Up Words: type ${aBaseLanguage()} meaning first`);
       this.englishInput.focus();
       return;
     }
@@ -3793,7 +3843,7 @@ var WordCreationModal = class extends import_obsidian7.Modal {
       return;
     }
     if (!e) {
-      new import_obsidian7.Notice("Made Up Words: give the word an English meaning");
+      new import_obsidian7.Notice(`Made Up Words: give the word ${aBaseLanguage()} meaning`);
       this.englishInput.focus();
       return;
     }
@@ -4062,7 +4112,7 @@ function isNameEntry(entry) {
   const pos = (_b = (_a = entry.partOfSpeech) == null ? void 0 : _a.toLowerCase().replace(/[\s_-]/g, "")) != null ? _b : "";
   return pos === "propernoun";
 }
-function extractExportBody(content, word) {
+function extractExportBody(content, word, definition) {
   let body = content.replace(/^\uFEFF/, "");
   if (body.startsWith("---")) {
     const end = body.indexOf("\n---", 3);
@@ -4084,7 +4134,7 @@ function extractExportBody(content, word) {
       }
       skippedTitle = true;
     }
-    if (/^Translates \*[^*]+\*\.?$/.test(line)) continue;
+    if (isMeaningLine(line, definition)) continue;
     kept.push(raw.replace(/\s+$/, ""));
   }
   return kept.join("\n").replace(/\n{3,}/g, "\n\n").trim();
@@ -4134,7 +4184,7 @@ function renderMarkdownEntry(entry, body) {
   if (out.length > 1) out.splice(1, 0, "");
   return out;
 }
-function renderEnglishIndex(entries, language) {
+function renderEnglishIndex(entries, language, base) {
   var _a;
   const index = /* @__PURE__ */ new Map();
   for (const entry of entries) {
@@ -4151,7 +4201,7 @@ function renderEnglishIndex(entries, language) {
     (a, b) => collator.compare(a.display, b.display)
   );
   if (rows.length === 0) return [];
-  const out = [`## English \u2192 ${escapeMd(language)}`, ""];
+  const out = [`## ${escapeMd(base)} \u2192 ${escapeMd(language)}`, ""];
   for (const row of rows) {
     out.push(
       `- ${escapeMd(row.display)} \u2014 ${row.words.map((w) => `**${escapeMd(w)}**`).join(", ")}`
@@ -4161,7 +4211,7 @@ function renderEnglishIndex(entries, language) {
   return out;
 }
 function toMarkdown(languages, opts) {
-  var _a;
+  var _a, _b;
   const total = languages.reduce((n, l) => n + l.entries.length, 0);
   const single = languages.length === 1;
   const title = single ? `${languages[0].name} dictionary` : "Dictionary";
@@ -4174,17 +4224,17 @@ function toMarkdown(languages, opts) {
   const letterLevel = single ? "##" : "###";
   for (const lang of languages) {
     if (!single) out.push(`## ${escapeMd(lang.name)}`, "");
-    let current = "";
+    let current2 = "";
     for (const entry of sortEntries(lang.entries)) {
       const key = groupKey(entry.word);
-      if (key !== current) {
-        current = key;
+      if (key !== current2) {
+        current2 = key;
         out.push(`${letterLevel} ${key}`, "");
       }
       out.push(...renderMarkdownEntry(entry, (_a = lang.bodies) == null ? void 0 : _a.get(entry.path)), "");
     }
     if (opts.englishIndex) {
-      const idx = renderEnglishIndex(lang.entries, lang.name);
+      const idx = renderEnglishIndex(lang.entries, lang.name, (_b = opts.baseLanguage) != null ? _b : "English");
       if (!single && idx.length > 0) idx[0] = "#" + idx[0];
       out.push(...idx);
     }
@@ -4341,7 +4391,9 @@ var ExportModal = class extends import_obsidian9.Modal {
       })
     );
     if (this.state.format === "markdown") {
-      new import_obsidian9.Setting(contentEl).setName("Add English index").setDesc("A second list sorted by English meaning, for looking words up the other way.").addToggle(
+      new import_obsidian9.Setting(contentEl).setName(`Add ${baseLanguage()} index`).setDesc(
+        `A second list sorted by ${baseLanguage()} meaning, for looking words up the other way.`
+      ).addToggle(
         (t) => t.setValue(this.state.englishIndex).onChange((v) => {
           this.state.englishIndex = v;
         })
@@ -4469,7 +4521,9 @@ var _ConlangPlugin = class _ConlangPlugin extends import_obsidian10.Plugin {
     });
     this.addCommand({
       id: "translate-selection-to-english-preview",
-      name: "Translate selection to English (preview)",
+      // Command names are read once at load, so a renamed base language
+      // shows here after the plugin reloads (the settings field says so).
+      name: `Translate selection to ${baseLanguage()} (preview)`,
       editorCallback: (editor) => this.previewToEnglish(editor)
     });
     this.addCommand({
@@ -4551,6 +4605,7 @@ var _ConlangPlugin = class _ConlangPlugin extends import_obsidian10.Plugin {
     const data = await this.loadData();
     this.settings = Object.assign({}, DEFAULT_SETTINGS, data);
     this.migrateSettings();
+    setBaseLanguage(this.settings.baseLanguageName);
   }
   /**
    * Migrate older single-active-language settings to the multi-active format.
@@ -4578,6 +4633,7 @@ var _ConlangPlugin = class _ConlangPlugin extends import_obsidian10.Plugin {
     }
   }
   async saveSettings() {
+    setBaseLanguage(this.settings.baseLanguageName);
     await this.saveData(this.settings);
     this.updateHoverActive();
     this.refreshPanel();
@@ -5014,8 +5070,7 @@ var _ConlangPlugin = class _ConlangPlugin extends import_obsidian10.Plugin {
       "",
       `# ${form}`,
       "",
-      `Translates *${p.englishText}*.`,
-      ""
+      ...this.meaningBody(p.englishText)
     ].join("\n");
     try {
       const file = await this.app.vault.create(path, content);
@@ -5067,6 +5122,15 @@ var _ConlangPlugin = class _ConlangPlugin extends import_obsidian10.Plugin {
     this.refreshPanel();
     this.refreshHighlights();
     this.lastHoverWord = null;
+  }
+  /**
+   * The meaning line for a new entry note's body plus its trailing blank
+   * line, e.g. ["**Common:** water", ""] — or nothing when the user has
+   * turned the line off. Lets the meaning show with properties hidden.
+   */
+  meaningBody(definition) {
+    if (!this.settings.writeMeaningLine || !definition.trim()) return [];
+    return [meaningLine(definition), ""];
   }
   // === Export ===
   /**
@@ -5127,7 +5191,11 @@ var _ConlangPlugin = class _ConlangPlugin extends import_obsidian10.Plugin {
             entries.map(async (e) => {
               const file2 = this.app.vault.getAbstractFileByPath(e.path);
               if (!(file2 instanceof import_obsidian10.TFile)) return;
-              const text = extractExportBody(await this.app.vault.cachedRead(file2), e.word);
+              const text = extractExportBody(
+                await this.app.vault.cachedRead(file2),
+                e.word,
+                e.definition
+              );
               if (text) map.set(e.path, text);
             })
           );
@@ -5148,7 +5216,12 @@ var _ConlangPlugin = class _ConlangPlugin extends import_obsidian10.Plugin {
       const content = formatExport(
         req.format,
         exportLangs,
-        { englishIndex: req.englishIndex, date, pluginVersion: this.manifest.version },
+        {
+          englishIndex: req.englishIndex,
+          baseLanguage: baseLanguage(),
+          date,
+          pluginVersion: this.manifest.version
+        },
         req.includeBody
       );
       const folder = req.folder ? (0, import_obsidian10.normalizePath)(req.folder) : "";
@@ -5187,16 +5260,16 @@ var _ConlangPlugin = class _ConlangPlugin extends import_obsidian10.Plugin {
    */
   async ensureFolderStrict(path) {
     const parts = path.split("/").filter((p) => p.length > 0);
-    let current = "";
+    let current2 = "";
     for (const part of parts) {
-      current = current ? `${current}/${part}` : part;
-      const existing = this.app.vault.getAbstractFileByPath(current);
+      current2 = current2 ? `${current2}/${part}` : part;
+      const existing = this.app.vault.getAbstractFileByPath(current2);
       if (existing instanceof import_obsidian10.TFolder) continue;
-      if (existing) throw new Error(`"${current}" exists but is not a folder`);
+      if (existing) throw new Error(`"${current2}" exists but is not a folder`);
       try {
-        await this.app.vault.createFolder(current);
+        await this.app.vault.createFolder(current2);
       } catch (e) {
-        if (!(this.app.vault.getAbstractFileByPath(current) instanceof import_obsidian10.TFolder)) {
+        if (!(this.app.vault.getAbstractFileByPath(current2) instanceof import_obsidian10.TFolder)) {
           throw e;
         }
       }
@@ -5337,8 +5410,7 @@ var _ConlangPlugin = class _ConlangPlugin extends import_obsidian10.Plugin {
       "",
       `# ${translated}`,
       "",
-      `Translates *${englishText}*.`,
-      ""
+      ...this.meaningBody(englishText)
     ].join("\n");
     const file = await this.app.vault.create(path, content);
     await this.app.workspace.getLeaf(false).openFile(file);
@@ -5400,7 +5472,16 @@ var _ConlangPlugin = class _ConlangPlugin extends import_obsidian10.Plugin {
     } else {
       fmLines.push("partOfSpeech: ");
     }
-    fmLines.push("ipa: ", "etymology: ", "---", "", `# ${result.conlangWord}`, "", "");
+    fmLines.push(
+      "ipa: ",
+      "etymology: ",
+      "---",
+      "",
+      `# ${result.conlangWord}`,
+      "",
+      ...this.meaningBody(result.englishDefinition),
+      ""
+    );
     const content = fmLines.join("\n");
     const file = await this.app.vault.create(path, content);
     await this.app.workspace.getLeaf(false).openFile(file);
@@ -5455,6 +5536,7 @@ var _ConlangPlugin = class _ConlangPlugin extends import_obsidian10.Plugin {
       "",
       `# ${result.conlangForm}`,
       "",
+      ...this.meaningBody(referent),
       // Empty placeholder paragraph — the user fills this in to describe
       // who/what this name refers to in their world. Picked up as the
       // bodyPreview on hover.
@@ -5505,13 +5587,13 @@ var _ConlangPlugin = class _ConlangPlugin extends import_obsidian10.Plugin {
   }
   async ensureFolder(path) {
     const parts = path.split("/").filter((p) => p.length > 0);
-    let current = "";
+    let current2 = "";
     for (const part of parts) {
-      current = current ? `${current}/${part}` : part;
-      const exists = this.app.vault.getAbstractFileByPath(current);
+      current2 = current2 ? `${current2}/${part}` : part;
+      const exists = this.app.vault.getAbstractFileByPath(current2);
       if (!exists) {
         try {
-          await this.app.vault.createFolder(current);
+          await this.app.vault.createFolder(current2);
         } catch (e) {
         }
       }

@@ -240,7 +240,7 @@ export class Dictionary {
       items.map(async ({ entry, file }) => {
         try {
           const content = await this.app.vault.cachedRead(file);
-          entry.bodyPreview = _extractBodyPreview(content);
+          entry.bodyPreview = _extractBodyPreview(content, entry.definition);
         } catch {
           // Non-fatal — body preview is optional enrichment
         }

@@ -15,6 +15,7 @@
 // change later, the name is locked.
 
 import { App, Modal, Notice } from "obsidian";
+import { aBaseLanguage, baseLanguage } from "./base-language";
 
 export interface NameCreationResult {
   // The final conlang form (locked at creation time)
@@ -86,7 +87,7 @@ export class NameCreationModal extends Modal {
     // === Derive option ===
     const deriveBlock = contentEl.createDiv({ cls: "conlang-modal-derive" });
     const deriveLabel = deriveBlock.createDiv({ cls: "conlang-modal-derive-label" });
-    deriveLabel.setText("…or derive from an English word:");
+    deriveLabel.setText(`…or derive from ${aBaseLanguage()} word:`);
 
     const deriveRow = deriveBlock.createDiv({ cls: "conlang-modal-derive-row" });
     this.deriveInput = deriveRow.createEl("input", { type: "text" });
@@ -106,7 +107,7 @@ export class NameCreationModal extends Modal {
     });
 
     const deriveBtn = deriveRow.createEl("button", { text: "Cypher", cls: "conlang-panel-btn" });
-    deriveBtn.title = "Run the English word through your active cypher rules and copy the result into the name field.";
+    deriveBtn.title = `Run the ${baseLanguage()} word through your active cypher rules and copy the result into the name field.`;
     deriveBtn.addEventListener("click", (e) => {
       e.preventDefault();
       this.applyCypher();
@@ -162,7 +163,7 @@ export class NameCreationModal extends Modal {
   private applyCypher() {
     const src = this.deriveFromEnglish.trim();
     if (!src) {
-      new Notice("Made Up Words: type an English word to derive from first");
+      new Notice(`Made Up Words: type ${aBaseLanguage()} word to derive from first`);
       return;
     }
     const out = this.cypherFn(src);
